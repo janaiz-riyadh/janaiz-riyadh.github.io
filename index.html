@@ -87,6 +87,7 @@
   #xs{background:#000;color:#fff}
   .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 16px;border-radius:99px;font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none}
   .toast.on{opacity:1}
+.views{text-align:center;color:#8a7560;font-size:.85rem;margin:18px 0 90px}
 </style>
 </head>
 <body>
@@ -99,6 +100,7 @@
   <div class="status" id="status">جارٍ التحميل…</div>
   <div class="tools"><a id="liveLink" target="_blank" rel="noopener">الشاشة المباشرة</a><button id="img">بطاقة صورة</button></div>
   <div id="list"></div>
+  <div class="views" id="views"></div>
 </main>
 <div class="bar">
   <button id="wa">واتساب</button>
@@ -276,19 +278,27 @@ function status(){
 function fetchJson(){
   if (window.google && google.script && google.script.run)
     return new Promise((ok,no)=>google.script.run.withSuccessHandler(t=>ok(JSON.parse(t))).withFailureHandler(no).getData());
-  return fetch(API + (API.includes('?')?'&':'?') + 't=' + Date.now(), {cache:'no-store'}).then(r=>r.json());
+  const day = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh'}).format(new Date());
+  let hit = ''; try{ if (localStorage.getItem('jz_day') !== day) hit = '&hit=1'; }catch(e){}
+  return fetch(API + (API.includes('?')?'&':'?') + 't=' + Date.now() + hit, {cache:'no-store'}).then(r=>r.json()).then(j=>{ if (hit && j && j.ok) try{ localStorage.setItem('jz_day', day); }catch(e){} return j; });
 }
 async function load(){
   try{
     const j = await fetchJson();
     if (!j.ok) throw new Error(j.error||'bad');
-    data = j; lastOk = Date.now();
+    data = j; lastOk = Date.now(); showViews();
     try{ localStorage.setItem('janaiz', JSON.stringify({data, lastOk})); }catch(e){}
   }catch(e){ console.warn(e); }
   render();
 }
 try{ const c = JSON.parse(localStorage.getItem('janaiz')); if (c){ data = c.data; lastOk = c.lastOk; } }catch(e){}
-render(); load();
+function showViews(){
+  const v = data && data.views, el = $('views');
+  if (!el || !v) return;
+  const n = x => Number(x).toLocaleString('ar-SA');
+  el.textContent = '👁 زوار اليوم: ' + n(v.today) + ' • إجمالي الزيارات: ' + n(v.total);
+}
+render(); showViews(); load();
 setInterval(load, REFRESH_MS);
 setInterval(render, 60000);
 
